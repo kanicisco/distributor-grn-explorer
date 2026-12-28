@@ -5,9 +5,23 @@
   <meta name="theme-color" content="#00529b">
   <title>Distributor GRN Explorer | Nestlé Lanka</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
-  <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
+  <style>
+    .mt-verify-panel{margin:18px 0}
+    .mt-verify-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0}
+    .mt-verify-value,.mt-system-entry,.mt-verify-result{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:16px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;min-width:0}
+    .mt-verify-value>span,.mt-verify-result>span:first-child{font-size:13px;color:#64748b}
+    .mt-verify-value strong,.mt-verify-result strong{font-size:25px;font-weight:750;color:#123b5d;font-variant-numeric:tabular-nums}
+    .mt-system-entry{font-size:13px;font-weight:650;color:#475569}
+    .mt-system-entry input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font:inherit;font-size:17px;color:#123b5d}
+    .mt-status{display:inline-flex;align-self:flex-start;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:700}
+    .mt-status-neutral{background:#e2e8f0;color:#475569}
+    .mt-status-ok{background:#dcfce7;color:#166534}
+    .mt-status-error{background:#fee2e2;color:#991b1b}
+    @media(max-width:700px){.mt-verify-grid{grid-template-columns:1fr}.mt-verify-value strong,.mt-verify-result strong{font-size:23px}}
+  </style>
 </head>
 <body>
 <header class="site-header">
@@ -24,7 +38,7 @@
       <div class="owner">Portal owner <b>Kanishka Bandara</b><br>North Western Cluster · Nestlé Lanka</div>
     </div>
     <div class="login-card">
-      <div class="login-tabs">   <button class="login-tab active" data-mode="distributor">Distributor Login</button>   <button class="login-tab" data-mode="cluster_viewer">Cluster Viewer Login</button>   <button class="login-tab" data-mode="admin">Admin Login</button> </div>
+      <div class="login-tabs"><button class="login-tab active" data-mode="distributor">Distributor Login</button><button class="login-tab" data-mode="admin">Admin Login</button></div>
       <div class="login-icon" id="loginIcon">↗</div>
       <h2 id="loginTitle">Distributor access</h2><p id="loginDesc" class="muted">Sign in to view your assigned distributor GRN information.</p>
       <form id="loginForm">
@@ -62,6 +76,24 @@
       <article class="kpi"><span>Total quantity</span><strong id="kpiMT">0.000 MT</strong><small>Detail report total</small></article>
       <article class="kpi"><span>Total cases</span><strong id="kpiCS">0</strong><small>CS quantity</small></article>
       <article class="kpi"><span>GRN documents</span><strong id="kpiDocs">0</strong><small id="kpiLines">0 product lines</small></article>
+    </section>
+    <section class="panel mt-verify-panel">
+      <div class="panel-title">
+        <div><span class="eyebrow blue">SYSTEM RECONCILIATION</span><h2>MT Verification</h2><p class="muted">Compare the distributor report MT with the MT value shown in your system.</p></div>
+        <span class="mini-tag">MT ONLY</span>
+      </div>
+      <div class="mt-verify-grid">
+        <div class="mt-verify-value"><span>Distributor Report MT</span><strong id="mtReportValue">0.000</strong></div>
+        <label class="mt-system-entry">System MT
+          <input id="systemMTInput" type="number" min="0" step="0.0001" inputmode="decimal" placeholder="Enter system MT">
+        </label>
+        <div class="mt-verify-result">
+          <span>Difference (Report − System)</span>
+          <strong id="mtDifference">—</strong>
+          <span id="mtVerifyStatus" class="mt-status mt-status-neutral">Enter system MT to verify</span>
+        </div>
+      </div>
+      <small class="muted">A difference of 1.000 MT or less is treated as within tolerance. A difference above 1.000 MT is flagged for checking.</small>
     </section>
     <section class="insight-grid">
       <article class="panel"><div class="panel-title"><div><h3>Daily GRN value trend</h3><p class="muted">Value by GRN date</p></div><span class="mini-tag">TREND</span></div><div id="trend" class="trend-chart"></div></article>

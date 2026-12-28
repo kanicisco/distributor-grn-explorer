@@ -7,25 +7,6 @@
   let sb=null, profile=null, allRows=[], page=1, pageSize=50, loginMode='distributor', selectedFile=null;
   const show=(id,on)=>$(id).classList.toggle('hidden',!on);
   const msg=(id,text,ok=false)=>{$(id).textContent=text;$(id).classList.toggle('success',ok)};
-  async function logout() {
-  if (sb) {
-    await sb.auth.signOut();
-  }
-
-  profile = null;
-  allRows = [];
-  selectedFile = null;
-
-  show('appView', false);
-  show('authView', true);
-  show('logoutBtn', false);
-
-  $('workbook').value = '';
-  $('fileLabel').textContent = 'Choose GRN Excel workbook';
-  $('uploadBtn').disabled = true;
-
-  msg('authMessage', 'You have been signed out.');
-}
   function init(){
     if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_PROJECT')||!cfg.SUPABASE_ANON_KEY||cfg.SUPABASE_ANON_KEY.includes('YOUR_')){
       msg('authMessage','Setup required: configure Supabase URL and publishable/anon key in config.js.');return;
@@ -36,6 +17,7 @@
     $('loginForm').onsubmit=login;$('logoutBtn').onclick=logout;
     $('workbook').onchange=e=>{selectedFile=e.target.files[0]||null;$('fileLabel').textContent=selectedFile?selectedFile.name:'Choose GRN Excel workbook';$('uploadBtn').disabled=!selectedFile;};
     $('uploadBtn').onclick=uploadWorkbook;$('exportBtn').onclick=exportCsv;$('resetBtn').onclick=resetFilters;
+    $('systemMTInput').addEventListener('input',updateMTVerification);
     ['codeFilter','nameFilter','dateFrom','dateTo','documentFilter'].forEach(id=>$(id).addEventListener('change',()=>{if(id==='codeFilter'||id==='nameFilter')refreshDocuments();page=1;render();}));
     $('searchFilter').oninput=()=>{page=1;render();};$('prevPage').onclick=()=>{page--;render();};$('nextPage').onclick=()=>{page++;render();};
   }
@@ -63,83 +45,20 @@
     $('welcomeText').textContent='Welcome, '+p.full_name+(p.role==='admin'?' · Administrator':' · Distributor '+p.distributor_code);
     await loadRows();show('loading',false);
   }
-
-  async function loadRows() {
-    let allData = [];
-    const batchSize = 1000;
-    let from = 0;
-
-    while (true) {
-      let query = sb
-        .from('grn_rows')
-        .select('id,report_month,distributor_code,distributor_name,grn_date,grn_document,material_code,product_name,mt,cs,value_lkr')
-        .order('grn_date', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, from + batchSize - 1);
-
-      if (profile.role === 'distributor') {
-        query = query.eq('distributor_code', profile.distributor_code);
-      }
-
-      const { data, error } = await query;
-
-      if (error) {
-        alert('Unable to load GRN data: ' + error.message);
-        return;
-      }
-
-      allData = allData.concat(data || []);
-
-      if (!data || data.length < batchSize) {
-        break;
-      }
-
-      from += batchSize;
-    }
-
-    allRows = allData.map(x => ({
-      ...x,
-      code: x.distributor_code,
-      name: x.distributor_name,
-      date: x.grn_date,
-      document: x.grn_document,
-      material: x.material_code,
-      sku: x.product_name,
-      value: Number(x.value_lkr),
-      mt: Number(x.mt),
-      cs: Number(x.cs)
-    }));
-
-    const months = [...new Set(allRows.map(x => x.report_month))]
-      .sort().reverse();
-
-    $('monthChip').textContent = months[0]
-      ? new Date(months[0] + 'T00:00:00')
-          .toLocaleDateString('en', {
-            month: 'long',
-            year: 'numeric'
-          }).toUpperCase()
-      : 'NO DATA UPLOADED';
-
-    populateDistributors();
-
-    if (profile.role === 'distributor') {
-      $('codeFilter').value = profile.distributor_code;
-      $('codeFilter').disabled = true;
-      $('nameFilter').disabled = true;
-    }
-
-    const dates = allRows.map(x => x.date).sort();
-
-    if (dates.length) {
-      $('dateFrom').value = dates[0];
-      $('dateTo').value = dates[dates.length - 1];
-    }
-
-    refreshDocuments();
-    render();
+  async function logout(){await sb.auth.signOut();profile=null;allRows=[];show('appView',false);show('authView',true);show('logoutBtn',false);$('password').value='';msg('authMessage','You have signed out.',true);}
+  async function loadRows(){
+    let query=sb.from('grn_rows').select('report_month,distributor_code,distributor_name,grn_date,grn_document,material_code,product_name,mt,cs,value_lkr').order('grn_date',{ascending:true});
+    // RLS independently enforces distributor ownership; this filter is an additional UI constraint.
+    if(profile.role==='distributor')query=query.eq('distributor_code',profile.distributor_code);
+    const {data,error}=await query;
+    if(error){alert('Unable to load GRN data: '+error.message);return;}
+    allRows=(data||[]).map(x=>({...x,code:x.distributor_code,name:x.distributor_name,date:x.grn_date,document:x.grn_document,material:x.material_code,sku:x.product_name,value:Number(x.value_lkr),mt:Number(x.mt),cs:Number(x.cs)}));
+    const months=[...new Set(allRows.map(x=>x.report_month))].sort().reverse();
+    $('monthChip').textContent=months[0]?new Date(months[0]+'T00:00:00').toLocaleDateString('en',{month:'long',year:'numeric'}).toUpperCase():'NO DATA UPLOADED';
+    populateDistributors();if(profile.role==='distributor'){$('codeFilter').value=profile.distributor_code;$('codeFilter').disabled=true;$('nameFilter').disabled=true;}
+    const ds=allRows.map(x=>x.date).sort();if(ds.length){$('dateFrom').value=ds[0];$('dateTo').value=ds[ds.length-1];}
+    refreshDocuments();render();
   }
-
   const unique=a=>[...new Set(a)].sort((x,y)=>String(x).localeCompare(String(y),undefined,{numeric:true}));
   function populateDistributors(){
     const codes=unique(allRows.map(x=>x.code)),names=unique(allRows.map(x=>x.name));
@@ -149,9 +68,39 @@
   function baseRows(){const c=$('codeFilter').value,n=$('nameFilter').value,from=$('dateFrom').value,to=$('dateTo').value;return allRows.filter(x=>(!c||x.code===c)&&(!n||x.name===n)&&(!from||x.date>=from)&&(!to||x.date<=to));}
   function refreshDocuments(){const old=$('documentFilter').value,docs=unique(baseRows().map(x=>x.document));$('documentFilter').innerHTML='<option value="">All documents</option>'+docs.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('');$('documentFilter').value=docs.includes(old)?old:'';}
   function activeRows(){const doc=$('documentFilter').value,q=$('searchFilter').value.trim().toLowerCase();return baseRows().filter(x=>(!doc||x.document===doc)&&(!q||[x.document,x.material,x.sku,x.code,x.name].some(v=>String(v).toLowerCase().includes(q))));}
+  function updateMTVerification(reportMT){
+    const report=Number.isFinite(reportMT)?reportMT:baseRows().reduce((sum,row)=>sum+row.mt,0);
+    $('mtReportValue').textContent=fmt(report);
+    const raw=$('systemMTInput').value;
+    const differenceEl=$('mtDifference');
+    const statusEl=$('mtVerifyStatus');
+    statusEl.className='mt-status';
+    if(raw.trim()===''){
+      differenceEl.textContent='—';
+      statusEl.textContent='Enter system MT to verify';
+      statusEl.classList.add('mt-status-neutral');
+      return;
+    }
+    const system=Number(raw);
+    if(!Number.isFinite(system)||system<0){
+      differenceEl.textContent='—';
+      statusEl.textContent='Enter a valid system MT';
+      statusEl.classList.add('mt-status-neutral');
+      return;
+    }
+    const difference=report-system;
+    differenceEl.textContent=(difference>0?'+':'')+difference.toFixed(3)+' MT';
+    if(Math.abs(difference)<=1){
+      statusEl.textContent='Within tolerance · Verified';
+      statusEl.classList.add('mt-status-ok');
+    }else{
+      statusEl.textContent='Mismatch · Please check';
+      statusEl.classList.add('mt-status-error');
+    }
+  }
   function render(){
     const overview=baseRows(),rows=activeRows(),tot=overview.reduce((a,x)=>({mt:a.mt+x.mt,cs:a.cs+x.cs,value:a.value+x.value}),{mt:0,cs:0,value:0});
-    $('kpiValue').textContent=money(tot.value);$('kpiMT').textContent=fmt(tot.mt)+' MT';$('kpiCS').textContent=fmt(tot.cs);$('kpiDocs').textContent=unique(overview.map(x=>x.document)).length.toLocaleString();$('kpiLines').textContent=overview.length.toLocaleString()+' product lines';
+    $('kpiValue').textContent=money(tot.value);$('kpiMT').textContent=fmt(tot.mt)+' MT';$('kpiCS').textContent=fmt(tot.cs);updateMTVerification(tot.mt);$('kpiDocs').textContent=unique(overview.map(x=>x.document)).length.toLocaleString();$('kpiLines').textContent=overview.length.toLocaleString()+' product lines';
     const code=$('codeFilter').value,name=$('nameFilter').value;const dist=code?code+' · '+(allRows.find(x=>x.code===code)?.name||''):name||'All accessible distributors';
     $('detailCaption').textContent=dist+' · '+rows.length.toLocaleString()+' matching product lines · KPI totals reflect distributor and date filters.';
     const pages=Math.max(1,Math.ceil(rows.length/pageSize));page=Math.min(Math.max(1,page),pages);const start=(page-1)*pageSize;
