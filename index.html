@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#00529b">
+  <title>Distributor GRN Explorer | Nestlé Lanka</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="#"><span class="brand-mark">N</span><span><b>Distributor GRN Explorer</b><small>Nestlé Lanka · North Western Cluster</small></span></a>
+  <div class="header-right"><span class="secure-label">SECURE DATA PORTAL</span><button id="logoutBtn" class="btn btn-light hidden">Sign out</button></div>
+</header>
+<main>
+  <section id="authView" class="auth-layout">
+    <div class="welcome-panel">
+      <div class="eyebrow">PROCUREMENT VISIBILITY</div>
+      <h1>One view.<br><em>Clear GRN insights.</em></h1>
+      <p>Secure access to distributor-wise Goods Received Note information, document details and monthly performance.</p>
+      <div class="welcome-points"><span>✓ Distributor-specific access</span><span>✓ Interactive GRN analysis</span><span>✓ Filtered data exports</span></div>
+      <div class="owner">Portal owner <b>Kanishka Bandara</b><br>North Western Cluster · Nestlé Lanka</div>
+    </div>
+    <div class="login-card">
+      <div class="login-tabs"><button class="login-tab active" data-mode="distributor">Distributor Login</button><button class="login-tab" data-mode="admin">Admin Login</button></div>
+      <div class="login-icon" id="loginIcon">↗</div>
+      <h2 id="loginTitle">Distributor access</h2><p id="loginDesc" class="muted">Sign in to view your assigned distributor GRN information.</p>
+      <form id="loginForm">
+        <label>Email address<input id="email" type="email" autocomplete="username" placeholder="name@example.com" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+        <button class="btn btn-primary full" type="submit" id="loginSubmit">Sign in to distributor portal</button>
+        <p id="authMessage" class="message" role="status"></p>
+      </form>
+      <div class="login-foot">Access is provided by your portal administrator.</div>
+    </div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="page-heading"><div><div class="eyebrow blue">MONTHLY PROCUREMENT REPORT</div><h1>GRN Explorer</h1><p class="muted" id="welcomeText">Welcome</p></div><div class="month-chip" id="monthChip">MONTHLY DATA</div></div>
+    <section id="adminPanel" class="admin-panel hidden">
+      <div class="panel-heading"><div><span class="eyebrow blue">ADMIN WORKSPACE</span><h2>Upload monthly GRN workbook</h2><p class="muted">Upload an Excel workbook containing a <b>Detail</b> sheet. The Summary sheet is not used for KPI calculations.</p></div><span class="admin-badge">ADMIN</span></div>
+      <div class="upload-grid">
+        <label class="file-drop" for="workbook"><span class="upload-symbol">↑</span><b id="fileLabel">Choose GRN Excel workbook</b><small>Supported: .xlsx, .xls · Detail sheet required</small><input id="workbook" type="file" accept=".xlsx,.xls"></label>
+        <div class="upload-options"><label>Reporting month<input type="month" id="reportMonth" required></label><button id="uploadBtn" class="btn btn-primary full" disabled>Validate &amp; publish data</button><p id="uploadMessage" class="message"></p><small class="muted">Publishing replaces the selected month's records in one database transaction.</small></div>
+      </div>
+    </section>
+    <section class="filter-panel">
+      <div class="filter-title"><div><span class="eyebrow blue">EXPLORE THE DATA</span><h2>Distributor &amp; document filters</h2></div><button id="resetBtn" class="btn btn-outline">Reset filters</button></div>
+      <div class="filters">
+        <label>Distributor code<select id="codeFilter"><option value="">All available</option></select></label>
+        <label>Distributor name<select id="nameFilter"><option value="">All available</option></select></label>
+        <label>GRN date from<input id="dateFrom" type="date"></label>
+        <label>GRN date to<input id="dateTo" type="date"></label>
+        <label>GRN document<select id="documentFilter"><option value="">All documents</option></select></label>
+        <label class="search-label">Search details<input id="searchFilter" type="search" placeholder="Product, material or document"></label>
+      </div>
+    </section>
+    <section class="kpi-grid">
+      <article class="kpi kpi-main"><span>Total GRN value</span><strong id="kpiValue">LKR 0.00</strong><small>Calculated from Detail sheet rows</small></article>
+      <article class="kpi"><span>Total quantity</span><strong id="kpiMT">0.000 MT</strong><small>Detail report total</small></article>
+      <article class="kpi"><span>Total cases</span><strong id="kpiCS">0</strong><small>CS quantity</small></article>
+      <article class="kpi"><span>GRN documents</span><strong id="kpiDocs">0</strong><small id="kpiLines">0 product lines</small></article>
+    </section>
+    <section class="insight-grid">
+      <article class="panel"><div class="panel-title"><div><h3>Daily GRN value trend</h3><p class="muted">Value by GRN date</p></div><span class="mini-tag">TREND</span></div><div id="trend" class="trend-chart"></div></article>
+      <article class="panel"><div class="panel-title"><div><h3>Top 5 products by value</h3><p class="muted">Highest-value product lines</p></div><span class="mini-tag">PRODUCT MIX</span></div><div id="topProducts" class="top-products"></div></article>
+    </section>
+    <section class="panel detail-panel">
+      <div class="panel-title detail-title"><div><h2>GRN product-level details</h2><p class="muted" id="detailCaption">Select filters to explore records.</p></div><button id="exportBtn" class="btn btn-primary">↓ Download filtered CSV</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Distributor code</th><th>Distributor name</th><th>GRN document</th><th>Material</th><th>Product / SKU</th><th class="num">CS</th><th class="num">MT</th><th class="num">Value (LKR)</th></tr></thead><tbody id="detailRows"></tbody></table><div id="emptyState" class="empty hidden">No records match the selected filters.</div></div>
+      <div class="table-foot"><span id="resultCount">0 records</span><div><button id="prevPage" class="btn btn-outline btn-small">Previous</button><span id="pageLabel">1 / 1</span><button id="nextPage" class="btn btn-outline btn-small">Next</button></div></div>
+    </section>
+    <footer>Prepared &amp; managed by <b>Kanishka Bandara</b> · North Western Cluster · Nestlé Lanka</footer>
+  </section>
+</main>
+<div id="loading" class="loading hidden"><div class="spinner"></div><span>Loading secure GRN data…</span></div>
+<script src="app.js"></script>
+</body></html>
