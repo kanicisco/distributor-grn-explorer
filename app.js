@@ -7,6 +7,25 @@
   let sb=null, profile=null, allRows=[], page=1, pageSize=50, loginMode='distributor', selectedFile=null;
   const show=(id,on)=>$(id).classList.toggle('hidden',!on);
   const msg=(id,text,ok=false)=>{$(id).textContent=text;$(id).classList.toggle('success',ok)};
+  async function logout() {
+  if (sb) {
+    await sb.auth.signOut();
+  }
+
+  profile = null;
+  allRows = [];
+  selectedFile = null;
+
+  show('appView', false);
+  show('authView', true);
+  show('logoutBtn', false);
+
+  $('workbook').value = '';
+  $('fileLabel').textContent = 'Choose GRN Excel workbook';
+  $('uploadBtn').disabled = true;
+
+  msg('authMessage', 'You have been signed out.');
+}
   function init(){
     if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('YOUR_PROJECT')||!cfg.SUPABASE_ANON_KEY||cfg.SUPABASE_ANON_KEY.includes('YOUR_')){
       msg('authMessage','Setup required: configure Supabase URL and publishable/anon key in config.js.');return;
